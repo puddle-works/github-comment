@@ -313,7 +313,10 @@ export function makeBehaviour(deps: Deps): Behaviour {
           ...request,
           parts: {
             reason: hide(args.reason),
-            links: request.parts.links.map(hide),
+            // From the input: here a code may still part a token from a link.
+            links: hide(args.links).split("\n").map((l) => l.trim()).filter((
+              l,
+            ) => l),
             testResults: hide(args.testResults).replace(/\n+$/, ""),
           },
         }

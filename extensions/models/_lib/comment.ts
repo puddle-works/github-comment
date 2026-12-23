@@ -308,7 +308,7 @@ const ROOT = [
 ].join("|");
 
 /** A web request for a page under /home is not a folder. */
-const NOT_A_PAGE = "(?<!\\b(?:GET|HEAD|POST|PATCH) /)";
+const NOT_A_PAGE = "(?<!\\b(?:GET|HEAD|POST|PATCH)[ \\t]{1,8}/)";
 
 const PRIVATE: Array<[string, RegExp]> = ([
   ["token", `${START}gh[opsur]_[A-Za-z0-9]{20,}`],

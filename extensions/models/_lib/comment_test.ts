@@ -47,6 +47,7 @@ const FINE = [
   "@alex please look, @puddle-works/github-comment",
   "/ho" + "me/runner/work/demo/x.ts and /Us" + "ers/runner/work",
   "GET /ho" + "me/dashboard 200",
+  "\u001b[32mGET\u001b[0m /ho" + "me/dashboard 200",
   "src/Data/Us" +
   "ers/User.cs and https://github.com/puddle-works/demo/blob/main/Data/Us" +
   "ers/User.cs",
@@ -122,6 +123,6 @@ Deno.test("the longest comment is checked quickly, whatever is in it", () => {
 Deno.test("look-alikes are left alone", () => {
   for (const text of FINE) {
     assertEquals(privateDetails(text), [], text);
-    assertEquals(hide(text), text);
+    assertEquals(hide(text), plain(text));
   }
 });

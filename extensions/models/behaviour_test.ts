@@ -117,75 +117,80 @@ function withItem(over: Parameters<FakeGitHub["add"]>[0] = {}) {
   return w;
 }
 
-const KINDS = [
-  { name: "issue", pull: false },
-  { name: "pull request", pull: true },
-];
-
 // ------------------------------------------------------------------ AC1, AC2
 
-for (const { name, pull } of KINDS) {
-  Deno.test(`AC1: with post, one comment with the reason and links goes on the ${name} and its address is recorded`, async () => {
-    const w = withItem({ pull });
-    const item = await w.run({
-      post: true,
-      links: "https://example.com/a #12\npuddle-works/other#3",
-    });
-    assertEquals(w.gh.posts.length, 1);
-    assertEquals(
-      w.gh.posts[0].body,
-      "No longer needed.\n\n**Links**\n- https://example.com/a\n- #12\n- puddle-works/other#3",
-    );
-    assertEquals(item.outcome, "posted");
-    assertEquals(
-      item.commentUrl,
-      "https://github.com/puddle-works/demo/issues/7#issuecomment-1000",
-    );
-    assertEquals(w.posted()[0].commentUrl, item.commentUrl);
-    assertEquals(w.posted()[0].comment, w.gh.posts[0].body);
-    assertEquals(w.gh.patches, []);
+async function posts(pull: boolean) {
+  const w = withItem({ pull });
+  const item = await w.run({
+    post: true,
+    links: "https://example.com/a #12\npuddle-works/other#3",
   });
-
-  Deno.test(`AC2: without post nothing is sent for the ${name}, and the comment is shown`, async () => {
-    const w = withItem({ pull });
-    const item = await w.run({ testResults: "3 passed" });
-    assertEquals([w.gh.posts, w.gh.patches], [[], []]);
-    assertEquals(item.outcome, "preview");
-    assertStringIncludes(
-      item.text,
-      "No longer needed.\n\n**Test results**\n```text\n3 passed\n```",
-    );
-    assertStringIncludes(item.text, `puddle-works/demo#7 (${name}, open)`);
-    assertEquals(w.posted(), []);
-  });
-
-  // ------------------------------------------------------------------- AC3
-
-  Deno.test(`AC3: with close and passing guards the ${name} is closed after posting, and the final state recorded`, async () => {
-    const w = withItem({ pull });
-    const item = await w.run({ ...CLOSE, guards: "open, not-merged" });
-    assertEquals([w.gh.posts.length, w.gh.patches.length], [1, 1]);
-    assertEquals(item.outcome, "closed");
-    assertEquals(item.finalState, "closed");
-    assertEquals(w.posted()[0].outcome, "closed");
-    assertEquals(w.posted()[0].finalState, "closed");
-    if (pull) {
-      assertEquals(w.gh.patches[0], {
-        path: "repos/puddle-works/demo/pulls/7",
-        body: { state: "closed" },
-      });
-      assertStringIncludes(w.gh.posts[0].body, "Close reason: not planned");
-      assertEquals(item.finalStateReason, "");
-    } else {
-      assertEquals(w.gh.patches[0], {
-        path: "repos/puddle-works/demo/issues/7",
-        body: { state: "closed", state_reason: "not_planned" },
-      });
-      assertFalse(w.gh.posts[0].body.includes("Close reason"));
-      assertEquals(item.finalStateReason, "not_planned");
-    }
-  });
+  assertEquals(w.gh.posts.length, 1);
+  assertEquals(
+    w.gh.posts[0].body,
+    "No longer needed.\n\n**Links**\n- https://example.com/a\n- #12\n- puddle-works/other#3",
+  );
+  assertEquals(item.outcome, "posted");
+  assertEquals(
+    item.commentUrl,
+    "https://github.com/puddle-works/demo/issues/7#issuecomment-1000",
+  );
+  assertEquals(w.posted()[0].commentUrl, item.commentUrl);
+  assertEquals(w.posted()[0].comment, w.gh.posts[0].body);
+  assertEquals(w.gh.patches, []);
 }
+Deno.test("AC1: with post, one comment with the reason and links goes on the issue and its address is recorded", () =>
+  posts(false));
+Deno.test("AC1: with post, one comment with the reason and links goes on the pull request and its address is recorded", () =>
+  posts(true));
+
+async function shows(name: string, pull: boolean) {
+  const w = withItem({ pull });
+  const item = await w.run({ testResults: "3 passed" });
+  assertEquals([w.gh.posts, w.gh.patches], [[], []]);
+  assertEquals(item.outcome, "preview");
+  assertStringIncludes(
+    item.text,
+    "No longer needed.\n\n**Test results**\n```text\n3 passed\n```",
+  );
+  assertStringIncludes(item.text, `puddle-works/demo#7 (${name}, open)`);
+  assertEquals(w.posted(), []);
+}
+Deno.test("AC2: without post nothing is sent for the issue, and the comment is shown", () =>
+  shows("issue", false));
+Deno.test("AC2: without post nothing is sent for the pull request, and the comment is shown", () =>
+  shows("pull request", true));
+
+// ------------------------------------------------------------------- AC3
+
+async function closes(pull: boolean) {
+  const w = withItem({ pull });
+  const item = await w.run({ ...CLOSE, guards: "open, not-merged" });
+  assertEquals([w.gh.posts.length, w.gh.patches.length], [1, 1]);
+  assertEquals(item.outcome, "closed");
+  assertEquals(item.finalState, "closed");
+  assertEquals(w.posted()[0].outcome, "closed");
+  assertEquals(w.posted()[0].finalState, "closed");
+  if (pull) {
+    assertEquals(w.gh.patches[0], {
+      path: "repos/puddle-works/demo/pulls/7",
+      body: { state: "closed" },
+    });
+    assertStringIncludes(w.gh.posts[0].body, "Close reason: not planned");
+    assertEquals(item.finalStateReason, "");
+  } else {
+    assertEquals(w.gh.patches[0], {
+      path: "repos/puddle-works/demo/issues/7",
+      body: { state: "closed", state_reason: "not_planned" },
+    });
+    assertFalse(w.gh.posts[0].body.includes("Close reason"));
+    assertEquals(item.finalStateReason, "not_planned");
+  }
+}
+Deno.test("AC3: with close and passing guards the issue is closed after posting, and the final state recorded", () =>
+  closes(false));
+Deno.test("AC3: with close and passing guards the pull request is closed after posting, and the final state recorded", () =>
+  closes(true));
 
 Deno.test("AC3: each close reason reaches an issue, and a duplicate names its replacement", async () => {
   for (
@@ -878,6 +883,17 @@ Deno.test("a private detail with a colour code in it isn't recorded by a preview
       }
       assertStringIncludes(all, "ok");
     }
+  }
+});
+
+Deno.test("a private detail that a colour code joins to a link isn't shown or recorded", async () => {
+  for (const text of [TOKEN, HOME]) {
+    const w = withItem();
+    const links = `https://example.com/a\u001b[0m${text}\n#12`;
+    const item = await w.run({ links });
+    assertStringIncludes(item.text, "could not be posted");
+    assertStringIncludes(item.text, "- #12");
+    assertFalse(JSON.stringify([...w.data, w.log, item]).includes(text));
   }
 });
 

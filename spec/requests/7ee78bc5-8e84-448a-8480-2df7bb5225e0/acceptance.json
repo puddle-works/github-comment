@@ -1,0 +1,11 @@
+{
+  "criteria": [
+    { "id": "AC1", "tests": ["AC1: with post, one comment with the reason and links goes on the issue and its address is recorded", "AC1: with post, one comment with the reason and links goes on the pull request and its address is recorded"] },
+    { "id": "AC2", "tests": ["AC2: without post nothing is sent for the issue, and the comment is shown", "AC2: without post nothing is sent for the pull request, and the comment is shown", "the preview is exactly what is then posted"] },
+    { "id": "AC3", "tests": ["AC3: with close and passing guards the issue is closed after posting, and the final state recorded", "AC3: with close and passing guards the pull request is closed after posting, and the final state recorded", "AC3: each close reason reaches an issue, and a duplicate names its replacement", "the comment is recorded before the close is sent"] },
+    { "id": "AC4", "tests": ["AC4: a guard that fails before posting: comment posted, not closed, guard named", "AC4: a guard is checked again right before closing", "AC4: a guard that can't be checked refuses the close", "AC4: an item that can't be read again after posting isn't closed"] },
+    { "id": "AC5", "tests": ["AC5: close without post is refused before anything is read or written"] },
+    { "id": "AC6", "tests": ["AC6: an item that doesn't exist is reported as not found and nothing is posted", "AC6: an item that can't be read fails as not found or unreadable, and nothing is posted"] },
+    { "id": "AC7", "tests": ["AC7: a repository of any other owner is refused, whole names ignoring case", "AC7: an allowedOwners setting with no name in it refuses every repository"] }
+  ]
+}

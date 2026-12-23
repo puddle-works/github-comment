@@ -533,6 +533,11 @@ Deno.test("a refused post fails the run and closes nothing", async () => {
     assertEquals([w.gh.posts.length, w.gh.patches.length], [1, 0]);
     assertEquals(w.item().outcome, "post-refused");
     assertEquals(w.posted(), []);
+    // It leaves no trace of a comment that was never there.
+    assertStringIncludes(
+      (await w.preview())[0].text,
+      "No comment is prepared",
+    );
   }
 });
 
@@ -540,6 +545,7 @@ const UNKNOWN = [
   TIMED_OUT,
   http(502),
   http(500),
+  http(408),
   { code: 1, stdout: "", stderr: "connection reset", timedOut: false },
   ok({ id: 5 }),
   ok({ html_url: "https://github.com/x" }),

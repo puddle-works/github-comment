@@ -110,12 +110,19 @@ reads:
 
 - **Comments are public** in a public repository, and people are notified.
   Text that looks like a token, a home folder path or an email address is not
-  posted: the run tells you which input holds it, and a preview hides it. This
-  catches common shapes only, so read the preview.
+  posted: the run tells you which input holds it. This catches common shapes
+  only, so read the preview. A preview hides such text in its answer and in this
+  extension's records, but swamp itself keeps the inputs of each run in your
+  swamp repo, so don't pass it a token at all.
+- **Terminal colour codes** and other control characters are taken out of the
+  text. The rest is posted as you wrote it.
+- **On the command line, write a leading `@` as `\@`**, such as
+  `--input reason="\@alex please look"`. swamp reads `@name` as a file.
 - **If a guard stops the close, the comment is still posted**, and the run ends
   as failed. The answer names the guard.
-- **Running again posts again.** A comment and its close belong to the same run,
-  so a second try after a failed close adds a second comment.
+- **Running again posts again**, and so does `swamp workflow resume`. A comment
+  and its close belong to the same run, so a second try after a failed close
+  adds a second comment. To close the item then, use gh.
 - **A lost answer is never sent twice.** If GitHub doesn't say whether the
   comment arrived, the run looks for it, tells you what it found and stops
   without closing.

@@ -637,6 +637,55 @@ Deno.test("when a posted comment can't be recorded, nothing is closed and the ad
   assertEquals([gh.posts.length, gh.patches.length], [1, 0]);
 });
 
+Deno.test("when storing fails later, the error still says what happened on GitHub", async () => {
+  const start = (failFrom: number) => {
+    const gh = new FakeGitHub();
+    gh.add();
+    const b = makeBehaviour({
+      gh: gh.gh,
+      sleep: () => Promise.resolve(),
+      now: () => new Date(),
+    });
+    let stores = 0;
+    const work = () =>
+      b.post(
+        RunArgsSchema.parse({
+          repo: "puddle-works/demo",
+          number: 7,
+          reason: "x",
+          ...CLOSE,
+        }),
+        SETTINGS,
+        () =>
+          ++stores >= failFrom
+            ? Promise.reject(new Error("disk full"))
+            : Promise.resolve(),
+      );
+    return { gh, work };
+  };
+  const closed = start(2);
+  let e = await assertRejects(closed.work, Error, "could not be recorded");
+  assertStringIncludes(e.message, "issuecomment-1000");
+  assertStringIncludes(e.message, "It is closed");
+  const lost = start(1);
+  lost.gh.postFault = { result: TIMED_OUT, arrives: false };
+  e = await assertRejects(lost.work, Error, "could not be recorded");
+  assertStringIncludes(e.message, "not known");
+});
+
+Deno.test("a failure after a comment warns that another run sends it again; a refused post doesn't", async () => {
+  const again = "sends the comment again";
+  const a = withItem();
+  a.gh.patchFault = { result: http(403), arrives: false };
+  await assertRejects(() => a.run(CLOSE), Error, again);
+  const b = withItem({ state: "closed" });
+  await assertRejects(() => b.run(CLOSE), Error, again);
+  const c = withItem();
+  c.gh.postFault = { result: http(403), arrives: false };
+  const e = await assertRejects(() => c.run(CLOSE), Error);
+  assertFalse(e.message.includes(again));
+});
+
 // ------------------------------------------------------- closes that go wrong
 
 Deno.test("a close GitHub ignores or refuses is not called closed, and is sent once", async () => {
@@ -790,6 +839,36 @@ Deno.test("text with private details is not posted, and the refusal doesn't repe
       assertEquals([w.gh.calls, [...w.data.keys()]], [[], []]);
     }
   }
+});
+
+Deno.test("colour codes are left out, and don't hide a private detail", async () => {
+  const w = withItem();
+  await w.run({
+    post: true,
+    reason: "\u001b[1mDone\u001b[0m",
+    testResults:
+      "\u001b[32mok\u001b[0m\t1\r\n\u001b]8;;https://example.com\u0007link\u001b]8;;\u0007\u0008",
+  });
+  assertEquals(
+    w.gh.posts[0].body,
+    "Done\n\n**Test results**\n```text\nok\t1\nlink\n```",
+  );
+  for (const text of [TOKEN, HOME]) {
+    await refused(
+      { post: true, testResults: `\u001b[32m${text}\u001b[0m` },
+      "testResults",
+    );
+  }
+});
+
+Deno.test("what follows the address of a replacement isn't recorded", async () => {
+  const w = withItem();
+  w.gh.add({ number: 12 });
+  await w.run({
+    closeReason: "duplicate",
+    replacement: "https://github.com/puddle-works/demo/issues/12?key=hunter22",
+  });
+  assertFalse(JSON.stringify([...w.data, w.log]).includes("hunter22"));
 });
 
 Deno.test("a preview of such text warns, hides it everywhere, and keeps the earlier prepared comment", async () => {

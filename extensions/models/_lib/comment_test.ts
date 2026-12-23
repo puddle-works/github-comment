@@ -1,5 +1,5 @@
 /** What counts as a private detail, and what must not. */
-import { assertEquals } from "jsr:@std/assert@1.0.19";
+import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
 import { privateDetails, redact } from "./comment.ts";
 
 // Put together from parts, so that no file here holds a whole one.
@@ -21,6 +21,15 @@ const FLAGGED: Array<[string, string]> = [
   ["home folder path", "at /ho" + "me/sam/app/x.ts:3:1"],
   ["home folder path", "C:\\Us" + "ers\\Sam\\x"],
   ["home folder path", "projects/-Us" + "ers-sam-dev-app/x"],
+  ["token", "\u001b[32mghp" + "_" + "a1B2".repeat(9)],
+  ["token", "[32mghp" + "_" + "a1B2".repeat(9)],
+  ["token", "[1;32msk" + "-ant-api03-" + "aB3_".repeat(8)],
+  ["home folder path", "\u001b[0m/Us" + "ers/sam/x"],
+  ["home folder path", "[36m/ho" + "me/sam/x"],
+  ["home folder path", "cc -I/ho" + "me/sam/include -L/Us" + "ers/sam/lib"],
+  ["home folder path", "/mnt/c/Us" + "ers/sam/x"],
+  ["home folder path", "/System/Volumes/Data/Us" + "ers/sam/x"],
+  ["home folder path", "/var/ho" + "me/sam/x"],
   ["email address", at("sam", "corp.io")],
   ["email address", `Sam <${at("sam.o+x", "mail.corp.co.uk")}>`],
 ];
@@ -34,6 +43,11 @@ const FINE = [
   at("git", "github.com:puddle-works/demo.git"),
   "@alex please look, @puddle-works/github-comment",
   "/ho" + "me/runner/work/demo/x.ts and /Us" + "ers/runner/work",
+  "GET /ho" + "me/dashboard 200",
+  "/ho" + "me/linuxbrew/.linuxbrew/bin, /ho" + "me/node/app, /ho" +
+  "me/circleci/project",
+  at("getty", "tty1.service") + " " + at("foo", "1.0.0.tgz") + " " +
+  at("zod", "4.0.0-beta.next") + " " + at("foo", "v2.1.x-rc.next"),
   "~/dev/demo/x.ts, /Users/<you>/x, $HOME/x",
   "https://example.com/users/sam and /api/users/sam",
   "commit fc3924eee82ce495835a419093ef3c02012e91f3",
@@ -47,6 +61,16 @@ Deno.test("private details are found, named and hidden", () => {
   for (const [kind, text] of FLAGGED) {
     assertEquals(privateDetails(`x ${text} y`), [kind], kind);
     assertEquals(privateDetails(redact(`x ${text} y`)), [], kind);
+  }
+});
+
+Deno.test("the longest comment is checked quickly, whatever is in it", () => {
+  for (
+    const part of ["a", "a.", "sk-", "-I", "/mnt/", "@a.", "eyJ", "[0;", "a@"]
+  ) {
+    const start = performance.now();
+    privateDetails(part.repeat(65_536 / part.length));
+    assert(performance.now() - start < 1_500, part);
   }
 });
 

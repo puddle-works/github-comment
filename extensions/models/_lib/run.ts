@@ -142,6 +142,9 @@ export type PreviewItem = z.infer<typeof PreviewItemSchema>;
 /** The answer for a number that is no item. */
 export const NOT_FOUND = "No issue or PR matches that number.";
 
+/** Said after a failure once a comment was, or may have been, posted. */
+const AGAIN = "Running or resuming this sends the comment again.";
+
 /** The part of a record's name for one item; no two items share it. */
 export function itemKey(ref: Ref): string {
   const [owner, name] = ref.repo.toLowerCase().split("/");
@@ -381,8 +384,21 @@ export function makeBehaviour(deps: Deps): Behaviour {
       error: boolean,
     ): Promise<PostResult> => {
       const done: Report = { ...base, guards, ...over };
+      if (error && key !== undefined) said += `\n${AGAIN}`;
       done.text = [heading(item), said, "", comment].join("\n");
-      if (key !== undefined) await store(key, record(key, done));
+      if (key !== undefined) {
+        try {
+          await store(key, record(key, done));
+        } catch (cause) {
+          // What happened on GitHub matters more than the storage error.
+          throw new Error(
+            `${request.repo}#${request.number}: ${said}\nThis could not be recorded.${
+              error ? "" : ` ${AGAIN}`
+            }`,
+            { cause },
+          );
+        }
+      }
       return {
         items: [done],
         ...(error
@@ -444,14 +460,17 @@ export function makeBehaviour(deps: Deps): Behaviour {
     const posted = `Posted: ${url}`;
     base.commentUrl = url;
     if (!request.close) {
-      return await stored(() =>
-        finish(key, { outcome: "posted" }, posted, false)
-      );
+      return finish(key, { outcome: "posted" }, posted, false);
     }
     // Recorded before anything else is tried.
-    await stored(() =>
-      store(key, record(key, { ...base, guards, outcome: "posted" }))
-    );
+    try {
+      await store(key, record(key, { ...base, guards, outcome: "posted" }));
+    } catch (cause) {
+      throw new Error(
+        `${request.repo}#${request.number}: ${posted}\nThis could not be recorded, so it was not closed. ${AGAIN}`,
+        { cause },
+      );
+    }
 
     let now: Item | undefined = item;
     if (stopping(guards).length === 0) {
@@ -509,17 +528,6 @@ export function makeBehaviour(deps: Deps): Behaviour {
       }`,
       wrong,
     );
-
-    async function stored<T>(work: () => Promise<T>): Promise<T> {
-      try {
-        return await work();
-      } catch (error) {
-        throw new Error(
-          `The comment was posted, ${url}, but could not be recorded.${notClosed}`,
-          { cause: error },
-        );
-      }
-    }
   }
 
   async function preview(

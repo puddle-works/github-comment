@@ -117,8 +117,28 @@ function parseLinks(text: string): string[] {
   return links;
 }
 
+/**
+ * The text without terminal colour codes and other control characters, which
+ * test output is full of and GitHub shows as rubbish.
+ */
+function plain(text: string): string {
+  return text.replace(/\r\n?/g, "\n")
+    // Links and titles, up to a bell or ESC \, then colours and the like.
+    // deno-lint-ignore no-control-regex
+    .replace(/\u001b\][^\p{Cc}]*(?:\u0007|\u001b\\)/gu, "")
+    // deno-lint-ignore no-control-regex
+    .replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, "")
+    .replace(/(?![\n\t])\p{Cc}/gu, "");
+}
+
 /** Checks a run's inputs; throws a plain sentence for anything it refuses. */
-export function parseRequest(args: Inputs, allowedOwners: string): Request {
+export function parseRequest(given: Inputs, allowedOwners: string): Request {
+  const args = {
+    ...given,
+    reason: plain(given.reason),
+    links: plain(given.links),
+    testResults: plain(given.testResults),
+  };
   checkRef(args, allowedOwners);
   if (args.close && !args.post) {
     throw new Error(
@@ -145,8 +165,8 @@ export function parseRequest(args: Inputs, allowedOwners: string): Request {
       );
     }
   }
-  const given = args.replacement.trim();
-  if (args.post && !args.close && (closeReason || guards.length || given)) {
+  const replacing = args.replacement.trim();
+  if (args.post && !args.close && (closeReason || guards.length || replacing)) {
     throw new Error(
       "close is off, but closeReason, guards or replacement is given. Add close, or leave them out to post only the comment.",
     );
@@ -164,11 +184,11 @@ export function parseRequest(args: Inputs, allowedOwners: string): Request {
     );
   }
   let replacement: Ref | undefined;
-  if (closeReason === "duplicate" || given) {
+  if (closeReason === "duplicate" || replacing) {
     if (closeReason !== "duplicate") {
       throw new Error("replacement is only for the closeReason duplicate.");
     }
-    replacement = parseItem(given, args.repo);
+    replacement = parseItem(replacing, args.repo);
     if (!replacement) {
       throw new Error(
         "A duplicate needs a replacement: #12, owner/name#12 or its GitHub address.",
@@ -192,7 +212,7 @@ export function parseRequest(args: Inputs, allowedOwners: string): Request {
       links: parseLinks(args.links),
       testResults: args.testResults.trim() === ""
         ? ""
-        : args.testResults.replace(/\r\n?/g, "\n").replace(/\n+$/, ""),
+        : args.testResults.replace(/\n+$/, ""),
     },
     problems: [],
   };
@@ -265,39 +285,60 @@ export function buildComment(
 
 /** Characters a user name can have in a path. */
 const NAME = "[A-Za-z0-9][A-Za-z0-9._-]*";
-/** Names that are not a person's: build machines and placeholders. */
-const NOBODY = "(?:runner|user|username|you|me|Shared)(?![A-Za-z0-9._-])";
+/** Names that are not a person's: build machines, images and placeholders. */
+const NOBODY =
+  "(?:runner|linuxbrew|node|deno|circleci|travis|jenkins|vscode|codespace|gitpod|ubuntu|ec2-user|user|username|you|me|Shared)(?![A-Za-z0-9._-])";
+/** Right after a colour code that has lost its first character. */
+const COLOUR = "(?<=\\[[0-9;]*m)";
+/** Where a token can start. */
+const START = `(?:(?<![A-Za-z0-9])|${COLOUR})`;
+/** Where a home folder path can start; not inside another path or address. */
+const ROOT = [
+  "(?<![\\w.~-])(?<!\\b(?:GET|HEAD|POST|PUT|PATCH|DELETE) )",
+  COLOUR,
+  "(?<=(?<![\\w-])-[A-Za-z])", // a compiler's -I and -L
+  "(?<=/(?:mnt|Volumes)/[^\\s/]{1,64})",
+  "(?<=/(?:Data|var|usr|export))",
+].join("|");
 
-const PRIVATE: Array<[string, RegExp]> = [
-  ["token", /\bgh[opsur]_[A-Za-z0-9]{20,}/g],
-  ["token", /\bgithub_pat_[A-Za-z0-9_]{20,}/g],
-  ["token", /\bglpat-[A-Za-z0-9_-]{16,}/g],
-  ["token", /\bnpm_[A-Za-z0-9]{30,}/g],
-  ["token", /\bsk-(?=[A-Za-z_-]*\d)[A-Za-z0-9_-]{20,}/g],
-  ["token", /\bxox[a-z]-[A-Za-z0-9-]{10,}/g],
-  ["token", /\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/g],
-  ["token", /\bAIza[A-Za-z0-9_-]{30,}/g],
-  ["token", /-----BEGIN [A-Z ]*PRIVATE KEY-----/g],
-  ["token", /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*/g],
-  ["token", /\bBearer\s+(?=[A-Za-z._~+/=-]*\d)[A-Za-z0-9._~+/=-]{16,}/gi],
-  ["token", /\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@]+:[^\s/@]+@/gi],
+const PRIVATE: Array<[string, RegExp]> = ([
+  ["token", `${START}gh[opsur]_[A-Za-z0-9]{20,}`],
+  ["token", `${START}github_pat_[A-Za-z0-9_]{20,}`],
+  ["token", `${START}glpat-[A-Za-z0-9_-]{16,}`],
+  ["token", `${START}npm_[A-Za-z0-9]{30,}`],
+  ["token", `${START}sk-(?=[A-Za-z_-]{0,100}\\d)[A-Za-z0-9_-]{20,}`],
+  ["token", `${START}xox[a-z]-[A-Za-z0-9-]{10,}`],
+  ["token", `${START}(?:AKIA|ASIA)[A-Z0-9]{16}(?![A-Za-z0-9])`],
+  ["token", `${START}AIza[A-Za-z0-9_-]{30,}`],
+  ["token", "-----BEGIN [A-Z ]*PRIVATE KEY-----"],
   [
-    "home folder path",
-    new RegExp(`(?<![\\w.~-])/(?:Users|home)/(?!${NOBODY})${NAME}`, "g"),
+    "token",
+    `${START}eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]*`,
   ],
   [
-    "home folder path",
-    new RegExp(`\\b[A-Za-z]:[\\\\/]+Users[\\\\/]+(?!${NOBODY})${NAME}`, "g"),
+    "token",
+    `${START}[Bb](?:earer|EARER)\\s+(?=[A-Za-z._~+/=-]*\\d)[A-Za-z0-9._~+/=-]{16,}`,
   ],
+  ["token", `${START}[A-Za-z][A-Za-z0-9+.-]{0,30}://[^\\s/:@]+:[^\\s/@]+@`],
+  ["home folder path", `(?:${ROOT})/(?:Users|home)/(?!${NOBODY})${NAME}`],
   [
     "home folder path",
-    new RegExp(`(?<![A-Za-z0-9])-Users-(?!${NOBODY})[A-Za-z0-9]+`, "g"),
+    `${START}[A-Za-z]:[\\\\/]+Users[\\\\/]+(?!${NOBODY})${NAME}`,
   ],
+  ["home folder path", `${START}-Users-(?!${NOBODY})[A-Za-z0-9]+`],
   [
     "email address",
-    /(?<![A-Za-z0-9._%+-])(?!git@)(?!no-?reply@)[A-Za-z0-9][A-Za-z0-9._%+-]*@(?!(?:[A-Za-z0-9-]+\.)*(?:example\.(?:com|org|net)|noreply\.github\.com)\b)(?:[A-Za-z0-9-]+\.)+(?!(?:png|jpe?g|gif|svg|webp|ico|js|ts|css|json|md)\b)[A-Za-z]{2,}\b/gi,
+    // Not git@ or no-reply addresses, example domains, versions (a@1.2.3),
+    // file names (a@2x.png) or systemd units (a@b.service).
+    "(?<![A-Za-z0-9._%+-])(?!git@)(?![Nn]o-?[Rr]eply@)[A-Za-z0-9][A-Za-z0-9._%+-]*@" +
+    "(?!(?:[A-Za-z0-9-]+\\.)*(?:example\\.(?:com|org|net)|noreply\\.github\\.com)\\b)" +
+    "(?!v?\\d+\\.\\d)(?:[A-Za-z0-9-]+\\.)+" +
+    "(?!(?:png|jpe?g|gif|svg|webp|ico|js|ts|css|json|md|service|socket|timer|target|mount)\\b)[A-Za-z]{2,}\\b",
   ],
-];
+] as Array<[string, string]>).map(([kind, source]) => [
+  kind,
+  new RegExp(source, "g"),
+]);
 
 function article(kind: string): string {
   return `${/^[aeiou]/.test(kind) ? "an" : "a"} ${kind}`;

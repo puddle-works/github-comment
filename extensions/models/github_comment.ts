@@ -142,6 +142,8 @@ function recorded(args: RunArgs): RunArgs {
     reason: redact(args.reason),
     links: redact(args.links),
     testResults: redact(args.testResults),
+    // An address can carry more than the item it names.
+    replacement: redact(args.replacement.replace(/[?].*$/s, "")),
   };
 }
 

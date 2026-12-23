@@ -111,9 +111,10 @@ reads:
 - **Comments are public** in a public repository, and people are notified.
   Text that looks like a token, a home folder path or an email address is not
   posted: the run tells you which input holds it. This catches common shapes
-  only, so read the preview. A preview hides each line with such text in its answer and
-  in this extension's records, but swamp itself keeps the inputs of each run in your
-  swamp repo, so don't pass it a token at all.
+  only, so read the preview.
+- **Never pass it a token**, even for a preview. A preview hides each line with
+  such text in its answer and in this extension's records, but swamp itself
+  keeps the inputs of each run in your swamp repo.
 - **Terminal colour codes** and other control characters are taken out of the
   text. The rest is posted as you wrote it.
 - **On the command line, write a leading `@` as `\@`**, such as

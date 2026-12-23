@@ -84,7 +84,7 @@ It holds one puddle: one extension with one bounded purpose.
 Comment on and optionally close GitHub issues and PRs. Built by puddleworks-factory from the app spec `github-comment`;
 the specification below was agreed before it was handed over.
 
-Spec: [where it was agreed](http://127.0.0.1:3002/requests/7ee78bc5-8e84-448a-8480-2df7bb5225e0), version 1, hash `c392a7d7ec1f2e5c3e7f988d52793e1c1ae5773b4b955c47e75c97440cad103c`.
+Spec: `spec/requests/7ee78bc5-8e84-448a-8480-2df7bb5225e0/outcome-spec.v1.json`, version 1, hash `c392a7d7ec1f2e5c3e7f988d52793e1c1ae5773b4b955c47e75c97440cad103c`.
 
 ## Bounded purpose
 
@@ -122,60 +122,18 @@ Anything on this list, or anything beyond the purpose above, needs a new
 spec. Do not add it here, and do not add permissions or secrets the
 settings above do not name.
 
-## Finishing the draft
+## How it is built
 
-1. Replace the `run` stub in `extensions/models/github_comment.ts` with the
-   real behaviour. Keep the argument names: the workflow and the run form
-   depend on them.
-2. Give `ResultSchema.items` the shape of the output above, and add tests for
-   the behaviour to `extensions/models/github_comment_test.ts`. Leave the
-   generated tests as they are: they stub `run`, so they keep passing. Tests
-   of the behaviour call `run` directly with working settings.
-3. If the tests need permissions (`--allow-read`, `--allow-net`, …), add the
-   same flags to the "Test it" command in `README.md` and to the test commands
-   in `.github/workflows/ci.yml`, and, if the repo has a `Makefile`, to its
-   `test` target.
-4. `deno check` and `deno test` must pass before review.
-
-A web UI is Preact rendered on the server, written with `h()` in `.ts`,
-because the swamp registry rejects `.tsx`. The Factory's viewer works this
-way.
-
-## Recipe
-
-These phrases were agreed for this app:
-
-- "comment preview for puddle-works/harvester#12": The comment that would be posted on puddle-works/harvester#12, without posting or closing anything.
-
-`workflows/workflow-github-comment-recipe.yaml` sends them to `run`. To finish it:
-
-1. In its `puddlerouterRecipe` tag, set `each.line` to one line of the answer,
-   using fields of each item in `items`, like `{title}`, and make
-   `template` read as the answer should.
-2. You may widen `pattern`, but must not drop an example phrase.
-3. Readiness checks each phrase, and the build result reports how each went.
-
-A recipe calls one method, and has 10 s to answer before the router gives up on it.
-
-- If the entry point ends up with several steps, keep one method that does them
-  all by calling the code directly, and point the recipe at it. Never start
-  `swamp` on the same instance from a method: it waits on its own lock until it
-  fails.
-- If that takes too long, or a step belongs to another extension, add a method
-  that answers from the latest stored result (`context.readResource`), starts
-  nothing new, and says so when nothing has run yet. In the recipe workflow, set
-  `methodName`, and `dataName`, `each` and `template` to fit it.
-- If it needs free text, no recipe can call it: delete the file, take it out of
-  the manifest's `workflows:` and remove the manifest's `puddlerouter-recipe` label.
-  Readiness says so, and no example is reported.
-
-If the recipe's method changes nothing at all, add `effects-read` to the
-manifest's labels: the recipe then answers without asking first, and readiness
-runs it to time it. Otherwise readiness doesn't run it, so time it yourself on
-something safe.
-
-Whoever installs it needs the model instance `github-comment-model` with its settings set.
-A collective other than `@puddleworks` also needs an `allow:` entry in their
-`puddlerouter.yaml`.
+- `_lib/github.ts` holds the only requests it can make: four that read, one
+  that posts a comment, one that closes an item. `preview` and a run without
+  `post` never get the two that write.
+- `_lib/run.ts` holds the order of a run. The post and the close are each sent
+  once and never retried. A posted comment is recorded before a close is tried,
+  and an item counts as closed only when GitHub's read-back says so.
+- `_lib/comment.ts` checks the inputs before gh is started, builds the text for
+  both the preview and the post, and finds private details.
+- `_lib/fake_github.ts` is the tests' stand-in for gh. Never test against the
+  real one: a post or a close there is public.
+- The recipe, `workflows/workflow-github-comment-recipe.yaml`, calls `preview`.
 
 <!-- END puddleworks-factory app section -->

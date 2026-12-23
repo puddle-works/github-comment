@@ -11,10 +11,10 @@ import {
   buildComment,
   checkRef,
   type GuardName,
+  hide,
   type Inputs,
   parseRequest,
   reasonWords,
-  redact,
   type Request,
 } from "./comment.ts";
 import {
@@ -143,7 +143,7 @@ export type PreviewItem = z.infer<typeof PreviewItemSchema>;
 export const NOT_FOUND = "No issue or PR matches that number.";
 
 /** Said after a failure once a comment was, or may have been, posted. */
-const AGAIN = "Running or resuming this sends the comment again.";
+export const AGAIN = "Running or resuming this sends the comment again.";
 
 /** The part of a record's name for one item; no two items share it. */
 export function itemKey(ref: Ref): string {
@@ -307,8 +307,20 @@ export function makeBehaviour(deps: Deps): Behaviour {
     const closing = !!request.closeReason && applies(request, item) &&
       stopping(guards).length === 0;
     // Hidden only when it couldn't be posted: else it is what would be posted.
-    const built = buildComment(request, item.kind, closing);
-    const comment = request.problems.length ? redact(built) : built;
+    const comment = buildComment(
+      request.problems.length
+        ? {
+          ...request,
+          parts: {
+            reason: hide(args.reason),
+            links: request.parts.links.map(hide),
+            testResults: hide(args.testResults).replace(/\n+$/, ""),
+          },
+        }
+        : request,
+      item.kind,
+      closing,
+    );
     const lines = [heading(item)];
     if (request.problems.length) {
       lines.push(

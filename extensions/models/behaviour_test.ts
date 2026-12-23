@@ -44,6 +44,7 @@ function world(gh = new FakeGitHub()) {
       value: Record<string, unknown>,
     ) => {
       assert(spec in model.resources, spec);
+      if (spec === it.failing) return Promise.reject(new Error("disk full"));
       assert(/^[a-z0-9_-]+$/.test(name), name);
       const schema =
         model.resources[spec as keyof typeof model.resources].schema;
@@ -77,7 +78,9 @@ function world(gh = new FakeGitHub()) {
   };
   // deno-lint-ignore no-explicit-any
   type Any = any;
-  return {
+  const it = {
+    /** The kind of record that can't be stored. */
+    failing: "",
     gh,
     data,
     order,
@@ -104,6 +107,7 @@ function world(gh = new FakeGitHub()) {
         v as Any
       ),
   };
+  return it;
 }
 
 /** A world with one item. */
@@ -858,6 +862,41 @@ Deno.test("colour codes are left out, and don't hide a private detail", async ()
       { post: true, testResults: `\u001b[32m${text}\u001b[0m` },
       "testResults",
     );
+  }
+});
+
+Deno.test("a private detail with a colour code in it isn't recorded by a preview", async () => {
+  for (const text of [TOKEN, HOME]) {
+    const cut = `${text.slice(0, 7)}\u001b[01;31m${text.slice(7)}`;
+    for (const given of [cut, `error\u001b[0m${text}`]) {
+      const w = withItem();
+      const item = await w.run({ reason: "x", testResults: `ok\n${given}` });
+      assertStringIncludes(item.text, "could not be posted");
+      const all = JSON.stringify([...w.data, w.log]);
+      for (const part of [text, text.slice(0, 7), text.slice(7)]) {
+        assertFalse(all.includes(part), part);
+      }
+      assertStringIncludes(all, "ok");
+    }
+  }
+});
+
+Deno.test("when the result can't be stored after a post, the error says what was posted", async () => {
+  for (const failing of ["result", "prepared"]) {
+    const w = withItem();
+    w.failing = failing;
+    const e = await assertRejects(
+      () => w.run(CLOSE),
+      Error,
+      "could not be recorded",
+    );
+    assertStringIncludes(e.message, "issuecomment-1000");
+    assertStringIncludes(e.message, "It is closed");
+    assertStringIncludes(e.message, "sends the comment again");
+    const p = withItem();
+    p.failing = failing;
+    const plain = await assertRejects(() => p.run(), Error, "disk full");
+    assertFalse(plain.message.includes("again"));
   }
 });
 

@@ -20,9 +20,10 @@
  * @module
  */
 import { z } from "npm:zod@4";
-import { redact } from "./_lib/comment.ts";
+import { hide } from "./_lib/comment.ts";
 import { makeRealGh } from "./_lib/gh.ts";
 import {
+  AGAIN,
   type Behaviour,
   itemKey,
   makeBehaviour,
@@ -139,11 +140,11 @@ function log(context: MethodContext, items: Array<{ text: string }>): void {
 function recorded(args: RunArgs): RunArgs {
   return {
     ...args,
-    reason: redact(args.reason),
-    links: redact(args.links),
-    testResults: redact(args.testResults),
+    reason: hide(args.reason),
+    links: hide(args.links),
+    testResults: hide(args.testResults),
     // An address can carry more than the item it names.
-    replacement: redact(args.replacement.replace(/[?].*$/s, "")),
+    replacement: hide(args.replacement.replace(/[?].*$/s, "")),
   };
 }
 
@@ -208,9 +209,29 @@ export const model = {
         log(context, items);
         const ranAt = new Date().toISOString();
         const result: Result = { args: recorded(args), items, ranAt };
-        const handle = await context.writeResource("result", "result", result);
-        const dataHandles = [handle];
         const item = items[0];
+        // Once something may be on GitHub, that matters more than why a
+        // record could not be stored.
+        const store = async (
+          spec: string,
+          name: string,
+          data: Record<string, unknown>,
+        ) => {
+          try {
+            return await context.writeResource(spec, name, data);
+          } catch (cause) {
+            if (!item || ["preview", "post-refused"].includes(item.outcome)) {
+              throw cause;
+            }
+            throw new Error(
+              `${item.text}\n\nThis could not be recorded.${
+                item.text.includes(AGAIN) ? "" : ` ${AGAIN}`
+              }`,
+              { cause },
+            );
+          }
+        };
+        const dataHandles = [await store("result", "result", result)];
         if (item?.postable && item.outcome !== "post-refused") {
           const prepared: Prepared = {
             repo: item.repo,
@@ -225,7 +246,7 @@ export const model = {
             commentUrl: item.commentUrl,
           };
           dataHandles.push(
-            await context.writeResource(
+            await store(
               "prepared",
               `prepared-${itemKey(args)}`,
               prepared,

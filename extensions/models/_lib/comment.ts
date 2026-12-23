@@ -117,18 +117,24 @@ function parseLinks(text: string): string[] {
   return links;
 }
 
+/** Terminal codes: titles and links to their end, colours, then the short ones. */
+const CODES = new RegExp(
+  [
+    "(?:\\u001b[\\]PX^_]|[\\u009d\\u0090\\u0098\\u009e\\u009f])[^\\p{Cc}]*(?:\\u0007|\\u001b\\\\|\\u009c)",
+    "(?:\\u001b\\[|\\u009b)[0-?]*[ -/]*[@-~]",
+    "\\u001b[ -/]+[0-~]",
+    "\\u001b[0-Z\\\\^-~]",
+    "(?![\\n\\t])\\p{Cc}",
+  ].join("|"),
+  "gu",
+);
+
 /**
- * The text without terminal colour codes and other control characters, which
- * test output is full of and GitHub shows as rubbish.
+ * The text without terminal codes and other control characters, which test
+ * output is full of and GitHub shows as rubbish. `gap` goes where each was.
  */
-function plain(text: string): string {
-  return text.replace(/\r\n?/g, "\n")
-    // Links and titles, up to a bell or ESC \, then colours and the like.
-    // deno-lint-ignore no-control-regex
-    .replace(/\u001b\][^\p{Cc}]*(?:\u0007|\u001b\\)/gu, "")
-    // deno-lint-ignore no-control-regex
-    .replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, "")
-    .replace(/(?![\n\t])\p{Cc}/gu, "");
+export function plain(text: string, gap = ""): string {
+  return text.replace(/\r\n?/g, "\n").replace(CODES, gap);
 }
 
 /** Checks a run's inputs; throws a plain sentence for anything it refuses. */
@@ -159,7 +165,7 @@ export function parseRequest(given: Inputs, allowedOwners: string): Request {
   for (const guard of guards) {
     if (!(GUARDS as readonly string[]).includes(guard)) {
       throw new Error(
-        `guards has "${redact(guard)}", which is not one of ${
+        `guards has "${hide(guard)}", which is not one of ${
           GUARDS.join(", ")
         }.`,
       );
@@ -224,7 +230,7 @@ export function parseRequest(given: Inputs, allowedOwners: string): Request {
   }
   if (!request.parts.reason) request.problems.push("it has no reason");
   for (const field of ["reason", "links", "testResults"] as const) {
-    for (const kind of privateDetails(args[field])) {
+    for (const kind of privateDetails(given[field])) {
       request.problems.push(`${field} holds what looks like ${article(kind)}`);
     }
   }
@@ -294,12 +300,15 @@ const COLOUR = "(?<=\\[[0-9;]*m)";
 const START = `(?:(?<![A-Za-z0-9])|${COLOUR})`;
 /** Where a home folder path can start; not inside another path or address. */
 const ROOT = [
-  "(?<![\\w.~-])(?<!\\b(?:GET|HEAD|POST|PUT|PATCH|DELETE) )",
+  "(?<![\\w.~-])",
   COLOUR,
   "(?<=(?<![\\w-])-[A-Za-z])", // a compiler's -I and -L
   "(?<=/(?:mnt|Volumes)/[^\\s/]{1,64})",
-  "(?<=/(?:Data|var|usr|export))",
+  "(?<=/(?:var|usr|export))",
 ].join("|");
+
+/** A web request for a page under /home is not a folder. */
+const NOT_A_PAGE = "(?<!\\b(?:GET|HEAD|POST|PATCH) /)";
 
 const PRIVATE: Array<[string, RegExp]> = ([
   ["token", `${START}gh[opsur]_[A-Za-z0-9]{20,}`],
@@ -317,10 +326,13 @@ const PRIVATE: Array<[string, RegExp]> = ([
   ],
   [
     "token",
-    `${START}[Bb](?:earer|EARER)\\s+(?=[A-Za-z._~+/=-]*\\d)[A-Za-z0-9._~+/=-]{16,}`,
+    `${START}[Bb](?:earer|EARER)[ \\t]+(?=[A-Za-z._~+/=-]*\\d)[A-Za-z0-9._~+/=-]{16,}`,
   ],
   ["token", `${START}[A-Za-z][A-Za-z0-9+.-]{0,30}://[^\\s/:@]+:[^\\s/@]+@`],
-  ["home folder path", `(?:${ROOT})/(?:Users|home)/(?!${NOBODY})${NAME}`],
+  [
+    "home folder path",
+    `(?:${ROOT})/(?:Users|${NOT_A_PAGE}home)/(?!${NOBODY})${NAME}`,
+  ],
   [
     "home folder path",
     `${START}[A-Za-z]:[\\\\/]+Users[\\\\/]+(?!${NOBODY})${NAME}`,
@@ -330,33 +342,42 @@ const PRIVATE: Array<[string, RegExp]> = ([
     "email address",
     // Not git or no-reply addresses, example domains, package versions, image
     // names for sharp screens, or systemd units.
-    "(?<![A-Za-z0-9._%+-])(?!git@)(?![Nn]o-?[Rr]eply@)[A-Za-z0-9][A-Za-z0-9._%+-]*@" +
+    "(?<![A-Za-z0-9._%+-])(?!git@)(?!no-?reply@)[A-Za-z0-9][A-Za-z0-9._%+-]*@" +
     "(?!(?:[A-Za-z0-9-]+\\.)*(?:example\\.(?:com|org|net)|noreply\\.github\\.com)\\b)" +
     "(?!v?\\d+\\.\\d)(?:[A-Za-z0-9-]+\\.)+" +
     "(?!(?:png|jpe?g|gif|svg|webp|ico|js|ts|css|json|md|service|socket|timer|target|mount)\\b)[A-Za-z]{2,}\\b",
   ],
 ] as Array<[string, string]>).map(([kind, source]) => [
   kind,
-  new RegExp(source, "g"),
+  new RegExp(source, kind === "email address" ? "i" : ""),
 ]);
 
 function article(kind: string): string {
   return `${/^[aeiou]/.test(kind) ? "an" : "a"} ${kind}`;
 }
 
-/** The kinds of private detail a text seems to hold, each once. */
-export function privateDetails(text: string): string[] {
-  return [
-    ...new Set(
-      PRIVATE.filter(([, re]) => text.search(re) >= 0).map(([kind]) => kind),
-    ),
-  ];
+function kindsIn(text: string): string[] {
+  return PRIVATE.filter(([, re]) => re.test(text)).map(([kind]) => kind);
 }
 
-/** The text with every private detail replaced by its kind. */
-export function redact(text: string): string {
-  return PRIVATE.reduce(
-    (out, [kind, re]) => out.replace(re, `(${kind} hidden)`),
-    text,
-  );
+/**
+ * The kinds of private detail a text seems to hold, each once. Looks at the
+ * text with its terminal codes taken out, and with a space for each: a code
+ * can cut a token in two, or be all that parts it from the word before.
+ */
+export function privateDetails(text: string): string[] {
+  return [...new Set([...kindsIn(plain(text)), ...kindsIn(plain(text, " "))])];
+}
+
+/** The text with each line that holds a private detail replaced by its kind. */
+export function hide(text: string): string {
+  let key = false;
+  return text.replace(/\r\n?/g, "\n").split("\n").map((line) => {
+    const kinds = privateDetails(line);
+    const clean = plain(line);
+    if (/-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(clean)) key = true;
+    const hidden = key || kinds.length > 0;
+    if (clean.includes("-----END ")) key = false;
+    return hidden ? `(line hidden: ${kinds.join(", ") || "token"})` : clean;
+  }).join("\n");
 }

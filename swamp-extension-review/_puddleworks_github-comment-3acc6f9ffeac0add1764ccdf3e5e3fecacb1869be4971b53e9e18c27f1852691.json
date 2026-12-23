@@ -1,0 +1,82 @@
+{
+  "extension": "@puddleworks/github-comment",
+  "version": "2026.12.23.1",
+  "reviewedAt": "2026-12-23T07:51:09Z",
+  "dimensions": [
+    {
+      "id": "credentials-secrets",
+      "verdict": "pass",
+      "note": "Round 4: a preview that can't be posted hides links from the raw input, line by line. In 10,164 distinct generated links inputs run through round 3's code and this code, nothing was shown or recorded that round 3's code hid. The wider web-method exception lets a few more /home paths through (F1, low)."
+    },
+    {
+      "id": "logging-quality",
+      "verdict": "pass",
+      "note": "carried from round 3: no logging code changed. The new test also checks that the log doesn't hold the hidden detail."
+    },
+    {
+      "id": "error-handling",
+      "verdict": "pass",
+      "note": "carried from round 3: no error path changed. The same generated inputs were refused before and after."
+    },
+    {
+      "id": "testing-completeness",
+      "verdict": "pass",
+      "note": "Round 4: 74 tests pass. The new links test fails on round 3's run.ts and the new coloured GET case fails on round 3's comment.ts. The AC1 to AC3 tests keep their names and assertions for issue and pull request; all 18 names in acceptance.json exist once."
+    },
+    {
+      "id": "idempotency-resilience",
+      "verdict": "pass",
+      "note": "carried from round 3: the posting and closing steps are unchanged."
+    },
+    {
+      "id": "api-contracts",
+      "verdict": "pass",
+      "note": "carried from round 3: the GitHub calls are unchanged."
+    },
+    {
+      "id": "resource-management",
+      "verdict": "pass",
+      "note": "carried from round 3: nothing that opens or starts anything changed."
+    },
+    {
+      "id": "published-surface-hygiene",
+      "verdict": "pass",
+      "note": "Round 4: read the diff; the new test text uses example.com and made-up values built from parts. The rest is carried from round 3."
+    },
+    {
+      "id": "schema-strictness",
+      "verdict": "pass",
+      "note": "carried from round 3: no schema changed."
+    },
+    {
+      "id": "lifetime-gc",
+      "verdict": "pass",
+      "note": "carried from round 3: no resource setting changed."
+    },
+    {
+      "id": "crud-completeness",
+      "verdict": "na",
+      "note": "carried from round 3: not a create, update and delete behaviour."
+    },
+    {
+      "id": "preflight-checks",
+      "verdict": "pass",
+      "note": "carried from round 3: the checks before posting and closing are unchanged, apart from the web-method pattern judged under credentials-secrets."
+    },
+    {
+      "id": "instance-names",
+      "verdict": "pass",
+      "note": "carried from round 3: record names are unchanged."
+    },
+    {
+      "id": "data-access",
+      "verdict": "pass",
+      "note": "carried from round 3: how records are read and written is unchanged."
+    },
+    {
+      "id": "version-upgrades",
+      "verdict": "na",
+      "note": "carried from round 3: first version, nothing to upgrade from."
+    }
+  ]
+}

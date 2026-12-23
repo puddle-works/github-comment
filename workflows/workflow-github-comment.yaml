@@ -1,0 +1,80 @@
+id: 774cb459-322b-4d62-b21b-5ffbd06bb3f1
+name: "@puddleworks/github-comment"
+description: "For one GitHub issue or pull request, show the comment a run would post, built from a reason, links and test results; post it only when a run is given post=true, and close the item only when that run is also given close=true and every guard it names passes, without calling a model."
+version: 1
+tags:
+  puddle: "true"
+  maxReruns: "5"
+  maxWallClock: "30m"
+
+inputs:
+  type: object
+  properties:
+    repo:
+      type: string
+      description: "The repository, as owner/name."
+    number:
+      type: integer
+      description: "The issue or pull request number."
+    reason:
+      type: string
+      description: "Why you are commenting, as Markdown. Posting needs one."
+      default: ""
+    links:
+      type: string
+      description: "Links to list, separated by spaces or new lines: https addresses, #12, or owner/name#12."
+      default: ""
+    testResults:
+      type: string
+      description: "Test results to show, as plain text."
+      default: ""
+    post:
+      type: boolean
+      description: "True posts the comment publicly as your gh login; false only shows it."
+      default: false
+    close:
+      type: boolean
+      description: "True also closes the item after posting, if every named guard passes. Needs post, closeReason and guards."
+      default: false
+    closeReason:
+      type: string
+      description: "completed, not planned or duplicate."
+      default: ""
+    guards:
+      type: string
+      description: "The checks that must pass before closing, comma-separated: open, not-merged, replacement-exists."
+      default: ""
+    replacement:
+      type: string
+      description: "For a duplicate: the item that replaces this one, as #12, owner/name#12 or its GitHub address."
+      default: ""
+  required:
+    - repo
+    - number
+
+jobs:
+  - name: main
+    description: "Run github-comment once with the user's inputs."
+    dependsOn: []
+    weight: 0
+    steps:
+      - name: run
+        description: "The item with its title, kind and state; the exact comment; and what was done: nothing (preview), posted with the comment's URL, closed with the close reason and the final state read back, or not closed with the guard that failed. A record of each posted comment is kept. Asked for the preview by phrase, it reads the item and shows the comment last prepared for it, or says that none is prepared. An item that doesn't exist gives an empty list, which the recipe answers with \"No issue or PR matches that number.\""
+        dependsOn: []
+        weight: 0
+        allowFailure: false
+        task:
+          type: model_method
+          modelIdOrName: github-comment-model
+          methodName: run
+          inputs:
+            repo: ${{ inputs.repo }}
+            number: ${{ inputs.number }}
+            reason: ${{ inputs.reason }}
+            links: ${{ inputs.links }}
+            testResults: ${{ inputs.testResults }}
+            post: ${{ inputs.post }}
+            close: ${{ inputs.close }}
+            closeReason: ${{ inputs.closeReason }}
+            guards: ${{ inputs.guards }}
+            replacement: ${{ inputs.replacement }}

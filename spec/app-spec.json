@@ -1,0 +1,122 @@
+{
+  "apiVersion": "puddleworks.dev/app-spec/v1",
+  "kind": "AppSpec",
+  "name": "github-comment",
+  "title": "Comment on and optionally close GitHub issues and PRs",
+  "specification": {
+    "purpose": "For one GitHub issue or pull request, show the comment a run would post, built from a reason, links and test results; post it only when a run is given post=true, and close the item only when that run is also given close=true and every guard it names passes, without calling a model.",
+    "inputs": [
+      {
+        "name": "repo",
+        "type": "string",
+        "description": "The repository, as owner/name.",
+        "required": true
+      },
+      {
+        "name": "number",
+        "type": "integer",
+        "description": "The issue or pull request number.",
+        "required": true
+      },
+      {
+        "name": "reason",
+        "type": "string",
+        "description": "Why you are commenting, as Markdown. Posting needs one.",
+        "required": false,
+        "default": ""
+      },
+      {
+        "name": "links",
+        "type": "string",
+        "description": "Links to list, separated by spaces or new lines: https addresses, #12, or owner/name#12.",
+        "required": false,
+        "default": ""
+      },
+      {
+        "name": "testResults",
+        "type": "string",
+        "description": "Test results to show, as plain text.",
+        "required": false,
+        "default": ""
+      },
+      {
+        "name": "post",
+        "type": "boolean",
+        "description": "True posts the comment publicly as your gh login; false only shows it.",
+        "required": false,
+        "default": false
+      },
+      {
+        "name": "close",
+        "type": "boolean",
+        "description": "True also closes the item after posting, if every named guard passes. Needs post, closeReason and guards.",
+        "required": false,
+        "default": false
+      },
+      {
+        "name": "closeReason",
+        "type": "string",
+        "description": "completed, not planned or duplicate.",
+        "required": false,
+        "default": ""
+      },
+      {
+        "name": "guards",
+        "type": "string",
+        "description": "The checks that must pass before closing, comma-separated: open, not-merged, replacement-exists.",
+        "required": false,
+        "default": ""
+      },
+      {
+        "name": "replacement",
+        "type": "string",
+        "description": "For a duplicate: the item that replaces this one, as #12, owner/name#12 or its GitHub address.",
+        "required": false,
+        "default": ""
+      }
+    ],
+    "output": "The item with its title, kind and state; the exact comment; and what was done: nothing (preview), posted with the comment's URL, closed with the close reason and the final state read back, or not closed with the guard that failed. A record of each posted comment is kept. Asked for the preview by phrase, it reads the item and shows the comment last prepared for it, or says that none is prepared. An item that doesn't exist gives an empty list, which the recipe answers with \"No issue or PR matches that number.\"",
+    "outOfScope": [
+      "Commenting on or closing several items in one run",
+      "Editing or deleting existing comments",
+      "Merging PRs (see @puddleworks/github-pr-merge)",
+      "Reopening items"
+    ],
+    "settings": [
+      {
+        "name": "allowedOwners",
+        "description": "GitHub owners whose repositories it may comment in, comma-separated; any other repository is refused.",
+        "sensitive": false
+      }
+    ],
+    "recordedBy": "owner",
+    "recordedAt": "2026-12-22T19:04:12.706Z",
+    "recipe": {
+      "examples": [
+        {
+          "phrase": "comment preview for puddle-works/harvester#12",
+          "answer": "The comment that would be posted on puddle-works/harvester#12, without posting or closing anything."
+        }
+      ],
+      "pieces": [
+        {
+          "name": "repo",
+          "shape": "repo"
+        },
+        {
+          "name": "number",
+          "shape": "int"
+        }
+      ],
+      "whenEmpty": "No issue or PR matches that number."
+    }
+  },
+  "delivery": {
+    "method": "packaged_script"
+  },
+  "source": {
+    "url": "http://127.0.0.1:3002/requests/7ee78bc5-8e84-448a-8480-2df7bb5225e0",
+    "version": 1,
+    "specHash": "c392a7d7ec1f2e5c3e7f988d52793e1c1ae5773b4b955c47e75c97440cad103c"
+  }
+}

@@ -1,0 +1,40 @@
+id: 9569547b-7b11-4595-931d-572a3b230498
+name: "@puddleworks/github-comment-recipe"
+description: "Answer the phrases agreed for github-comment."
+version: 1
+tags:
+  maxReruns: "3"
+  maxWallClock: "1m"
+  puddlerouterRecipe: '{"id":"github-comment","extension":"@puddleworks/github-comment","pattern":"^comment preview for ([\\w.-]+/[\\w.-]+)#(\\d{1,6})(?: ?[?.!]+)?$","dataName":"result","inputs":{"repo":{"capture":1,"as":"repo"},"number":{"capture":2,"as":"int"}},"each":{"path":"items","line":"{TODO_field_of_each_item}"},"template":"The item with its title, kind and state; the exact comment; and what was done: nothing (preview), posted with the comment''s URL, closed with the close reason and the final state read back, or not closed with the guard that failed. A record of each posted comment is kept. Asked for the preview by phrase, it reads the item and shows the comment last prepared for it, or says that none is prepared. An item that doesn''t exist gives an empty list, which the recipe answers with \"No issue or PR matches that number.\"\n{lines}","empty":"No issue or PR matches that number.","source":{"url":"http://127.0.0.1:3002/requests/7ee78bc5-8e84-448a-8480-2df7bb5225e0","version":1}}'
+
+inputs:
+  type: object
+  properties:
+    repo:
+      type: string
+      description: "The repository, as owner/name."
+    number:
+      type: integer
+      description: "The issue or pull request number."
+  required:
+    - repo
+    - number
+
+jobs:
+  - name: main
+    description: "Run github-comment once for a phrase agreed for it."
+    dependsOn: []
+    weight: 0
+    steps:
+      - name: run
+        description: "The item with its title, kind and state; the exact comment; and what was done: nothing (preview), posted with the comment's URL, closed with the close reason and the final state read back, or not closed with the guard that failed. A record of each posted comment is kept. Asked for the preview by phrase, it reads the item and shows the comment last prepared for it, or says that none is prepared. An item that doesn't exist gives an empty list, which the recipe answers with \"No issue or PR matches that number.\""
+        dependsOn: []
+        weight: 0
+        allowFailure: false
+        task:
+          type: model_method
+          modelIdOrName: github-comment-model
+          methodName: run
+          inputs:
+            repo: ${{ inputs.repo }}
+            number: ${{ inputs.number }}

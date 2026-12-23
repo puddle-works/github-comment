@@ -1,0 +1,18 @@
+manifestVersion: 1
+name: "@puddleworks/github-comment"
+version: "2026.12.23.1"
+description: "For one GitHub issue or pull request, show the comment a run would post, built from a reason, links and test results; post it only when a run is given post=true, and close the item only when that run is also given close=true and every guard it names passes, without calling a model."
+repository: "https://github.com/puddle-works/github-comment"
+license: MIT
+visibility: private
+labels:
+  - puddlerouter-recipe
+additionalFiles:
+  - README.md
+  - LICENSE
+  - github-comment.app-definition.json
+models:
+  - github_comment.ts
+workflows:
+  - workflow-github-comment.yaml
+  - workflow-github-comment-recipe.yaml

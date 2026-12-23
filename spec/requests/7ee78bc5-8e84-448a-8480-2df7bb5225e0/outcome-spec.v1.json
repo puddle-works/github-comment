@@ -1,0 +1,130 @@
+{
+  "format": "puddleworks.dev/outcome-spec/v1",
+  "request": {
+    "id": "7ee78bc5-8e84-448a-8480-2df7bb5225e0",
+    "title": "Comment on and optionally close GitHub issues and PRs",
+    "initialDescription": "Posts a structured comment, such as a reason or test results, on an issue or PR and stores the comment URL. Optionally it closes the item after guard checks and records the final state.",
+    "currentProcess": "By hand: gh issue comment, gh issue close and gh pr close, often in loops over many numbers.",
+    "url": "http://127.0.0.1:3002/requests/7ee78bc5-8e84-448a-8480-2df7bb5225e0"
+  },
+  "specification": {
+    "version": 1,
+    "kind": "app",
+    "problemStatement": "When I close GitHub issues or PRs as duplicates, not planned or superseded, I post a structured comment with the reason and a link, then close each one with gh, often in loops over many numbers. Nothing records which comment was posted where or what state each item ended in, and a typo in a loop can close the wrong item.",
+    "desiredOutcome": "A swamp behavior, @puddleworks/github-comment, that for one GitHub issue or PR posts one structured comment (a reason plus optional links and test results) and records the comment's URL. Only when the run also asks to close it, and the named guards pass, does it close the item with a reason and record its final state. A recipe answers \"comment preview for puddle-works/harvester#12\" by showing the comment it would post, without posting.",
+    "scope": {
+      "in": [
+        "One issue or PR in one GitHub repository, by owner/name and number",
+        "A comment built from structured fields: a reason, optional links and optional test results",
+        "Posting the comment only when the post input is true, and recording its URL",
+        "Closing only when the close input is true and every named close guard passes, with a close reason (completed, not planned or duplicate), then recording the item's final state"
+      ],
+      "out": [
+        "Commenting on or closing several items in one run",
+        "Editing or deleting existing comments",
+        "Merging PRs (see @puddleworks/github-pr-merge)",
+        "Reopening items"
+      ]
+    },
+    "constraints": [
+      "It posts publicly as the gh login. Nothing is posted unless the post input is true, and nothing is closed unless the close input is true; without them it only shows the comment it would post",
+      "Closing requires the guards the run names, chosen from: the item is still open; for a PR, it is not merged; for a duplicate, the named replacement item exists. A guard that fails or can't be checked refuses the close",
+      "It never closes without first posting its comment in the same run",
+      "Only repositories in the puddle-works and the owner's own account organisations",
+      "Answered without calling any model"
+    ],
+    "assumptions": [
+      "gh is signed in with access to comment on and close items in the repository"
+    ],
+    "acceptanceCriteria": [
+      {
+        "id": "AC1",
+        "text": "With the post input true, it posts exactly one comment containing the reason and the given links, and records the comment's URL"
+      },
+      {
+        "id": "AC2",
+        "text": "Without the post input, it posts nothing and answers with the comment it would post"
+      },
+      {
+        "id": "AC3",
+        "text": "With the close input true and every named guard passing, it closes the item with the given close reason after posting, and records the final state"
+      },
+      {
+        "id": "AC4",
+        "text": "When a named close guard fails or can't be checked, it posts the comment only if the post input is true, does not close, and names the guard that failed"
+      },
+      {
+        "id": "AC5",
+        "text": "The close input without the post input is refused before anything is written"
+      },
+      {
+        "id": "AC6",
+        "text": "An item that doesn't exist or can't be read is reported as not found, and nothing is posted"
+      },
+      {
+        "id": "AC7",
+        "text": "A repository outside puddle-works and the owner's own account is refused before anything is written"
+      }
+    ],
+    "recipe": {
+      "examples": [
+        {
+          "phrase": "comment preview for puddle-works/harvester#12",
+          "answer": "The comment that would be posted on puddle-works/harvester#12, without posting or closing anything."
+        }
+      ],
+      "pieces": [
+        {
+          "name": "repo",
+          "shape": "repo"
+        },
+        {
+          "name": "number",
+          "shape": "int"
+        }
+      ],
+      "whenEmpty": "No issue or PR matches that number.",
+      "candidateExtensions": []
+    },
+    "effects": {
+      "kind": "write",
+      "changes": [
+        "Only with the post input: posts one public comment on the issue or PR as the gh login",
+        "Only with the close input and passing guards: closes the issue or PR with a close reason"
+      ]
+    },
+    "risk": "medium",
+    "complexity": "small",
+    "security": [
+      "Posting and closing each need their own explicit input",
+      "Close guards are checked immediately before closing",
+      "Limited to the puddle-works and the owner's own account organisations"
+    ],
+    "approvers": [
+      "Nobody else for the spec. Building needs the portfolio manager's admission, and any publish needs The owner's own approval."
+    ],
+    "environment": "The owner's Mac or an orb, with gh signed in",
+    "operationalExpectations": [
+      "Each post and close is recorded with the comment URL and final state",
+      "A failed post stops the run before any close",
+      "The owner looks after it"
+    ]
+  },
+  "agreement": {
+    "agreedBy": {
+      "name": "owner",
+      "email": ""
+    },
+    "agreedAt": "2026-12-22T19:04:12.706Z",
+    "specHash": "c392a7d7ec1f2e5c3e7f988d52793e1c1ae5773b4b955c47e75c97440cad103c"
+  },
+  "participants": [
+    {
+      "role": "outcome_owner",
+      "name": "owner",
+      "email": ""
+    }
+  ],
+  "openQuestions": [],
+  "exportedAt": "2026-12-22T22:09:09.261Z"
+}

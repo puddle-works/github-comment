@@ -77,3 +77,105 @@ It holds one puddle: one extension with one bounded purpose.
 
 [adr]: https://github.com/puddle-works/puddleworks-apps/blob/main/docs/adr/ADR-004-one-repo-per-puddle.md
 [ui]: https://github.com/puddle-works/puddleworks-capture/blob/main/docs/adr/ADR-006-preact-on-the-server.md
+
+<!-- BEGIN puddleworks-factory app section -->
+# github-comment
+
+Comment on and optionally close GitHub issues and PRs. Built by puddleworks-factory from the app spec `github-comment`;
+the specification below was agreed before it was handed over.
+
+Spec: [where it was agreed](http://127.0.0.1:3002/requests/7ee78bc5-8e84-448a-8480-2df7bb5225e0), version 1, hash `c392a7d7ec1f2e5c3e7f988d52793e1c1ae5773b4b955c47e75c97440cad103c`.
+
+## Bounded purpose
+
+For one GitHub issue or pull request, show the comment a run would post, built from a reason, links and test results; post it only when a run is given post=true, and close the item only when that run is also given close=true and every guard it names passes, without calling a model.
+
+## Inputs (the run form)
+
+- `repo` (string, required) — The repository, as owner/name.
+- `number` (integer, required) — The issue or pull request number.
+- `reason` (string, empty) — Why you are commenting, as Markdown. Posting needs one.
+- `links` (string, empty) — Links to list, separated by spaces or new lines: https addresses, #12, or owner/name#12.
+- `testResults` (string, empty) — Test results to show, as plain text.
+- `post` (boolean, `false`) — True posts the comment publicly as your gh login; false only shows it.
+- `close` (boolean, `false`) — True also closes the item after posting, if every named guard passes. Needs post, closeReason and guards.
+- `closeReason` (string, empty) — completed, not planned or duplicate.
+- `guards` (string, empty) — The checks that must pass before closing, comma-separated: open, not-merged, replacement-exists.
+- `replacement` (string, empty) — For a duplicate: the item that replaces this one, as #12, owner/name#12 or its GitHub address.
+
+## Settings (set once per model instance)
+
+- `allowedOwners` — GitHub owners whose repositories it may comment in, comma-separated; any other repository is refused.
+
+## Output
+
+The item with its title, kind and state; the exact comment; and what was done: nothing (preview), posted with the comment's URL, closed with the close reason and the final state read back, or not closed with the guard that failed. A record of each posted comment is kept. Asked for the preview by phrase, it reads the item and shows the comment last prepared for it, or says that none is prepared. An item that doesn't exist gives an empty list, which the recipe answers with "No issue or PR matches that number."
+
+## Out of scope
+
+- Commenting on or closing several items in one run
+- Editing or deleting existing comments
+- Merging PRs (see @puddleworks/github-pr-merge)
+- Reopening items
+
+Anything on this list, or anything beyond the purpose above, needs a new
+spec. Do not add it here, and do not add permissions or secrets the
+settings above do not name.
+
+## Finishing the draft
+
+1. Replace the `run` stub in `extensions/models/github_comment.ts` with the
+   real behaviour. Keep the argument names: the workflow and the run form
+   depend on them.
+2. Give `ResultSchema.items` the shape of the output above, and add tests for
+   the behaviour to `extensions/models/github_comment_test.ts`. Leave the
+   generated tests as they are: they stub `run`, so they keep passing. Tests
+   of the behaviour call `run` directly with working settings.
+3. If the tests need permissions (`--allow-read`, `--allow-net`, …), add the
+   same flags to the "Test it" command in `README.md` and to the test commands
+   in `.github/workflows/ci.yml`, and, if the repo has a `Makefile`, to its
+   `test` target.
+4. `deno check` and `deno test` must pass before review.
+
+A web UI is Preact rendered on the server, written with `h()` in `.ts`,
+because the swamp registry rejects `.tsx`. The Factory's viewer works this
+way.
+
+## Recipe
+
+These phrases were agreed for this app:
+
+- "comment preview for puddle-works/harvester#12": The comment that would be posted on puddle-works/harvester#12, without posting or closing anything.
+
+`workflows/workflow-github-comment-recipe.yaml` sends them to `run`. To finish it:
+
+1. In its `puddlerouterRecipe` tag, set `each.line` to one line of the answer,
+   using fields of each item in `items`, like `{title}`, and make
+   `template` read as the answer should.
+2. You may widen `pattern`, but must not drop an example phrase.
+3. Readiness checks each phrase, and the build result reports how each went.
+
+A recipe calls one method, and has 10 s to answer before the router gives up on it.
+
+- If the entry point ends up with several steps, keep one method that does them
+  all by calling the code directly, and point the recipe at it. Never start
+  `swamp` on the same instance from a method: it waits on its own lock until it
+  fails.
+- If that takes too long, or a step belongs to another extension, add a method
+  that answers from the latest stored result (`context.readResource`), starts
+  nothing new, and says so when nothing has run yet. In the recipe workflow, set
+  `methodName`, and `dataName`, `each` and `template` to fit it.
+- If it needs free text, no recipe can call it: delete the file, take it out of
+  the manifest's `workflows:` and remove the manifest's `puddlerouter-recipe` label.
+  Readiness says so, and no example is reported.
+
+If the recipe's method changes nothing at all, add `effects-read` to the
+manifest's labels: the recipe then answers without asking first, and readiness
+runs it to time it. Otherwise readiness doesn't run it, so time it yourself on
+something safe.
+
+Whoever installs it needs the model instance `github-comment-model` with its settings set.
+A collective other than `@puddleworks` also needs an `allow:` entry in their
+`puddlerouter.yaml`.
+
+<!-- END puddleworks-factory app section -->

@@ -328,8 +328,8 @@ const PRIVATE: Array<[string, RegExp]> = ([
   ["home folder path", `${START}-Users-(?!${NOBODY})[A-Za-z0-9]+`],
   [
     "email address",
-    // Not git@ or no-reply addresses, example domains, versions (a@1.2.3),
-    // file names (a@2x.png) or systemd units (a@b.service).
+    // Not git or no-reply addresses, example domains, package versions, image
+    // names for sharp screens, or systemd units.
     "(?<![A-Za-z0-9._%+-])(?!git@)(?![Nn]o-?[Rr]eply@)[A-Za-z0-9][A-Za-z0-9._%+-]*@" +
     "(?!(?:[A-Za-z0-9-]+\\.)*(?:example\\.(?:com|org|net)|noreply\\.github\\.com)\\b)" +
     "(?!v?\\d+\\.\\d)(?:[A-Za-z0-9-]+\\.)+" +
